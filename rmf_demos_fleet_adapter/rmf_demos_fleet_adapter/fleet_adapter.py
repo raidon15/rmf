@@ -155,11 +155,33 @@ def initialize_fleet(config_yaml, nav_graph_path, node, use_sim_time):
 
     def _consider(description: dict):
         confirm = adpt.fleet_update_handle.Confirmation()
+
+        # Currently there's no way for user to submit a robot_task_request
+        # .json file via the rmf-web dashboard. Thus the short term solution
+        # is to add the fleet_name info into action description. NOTE
+        # only matching fleet_name action will get accepted
+        if (description["category"] == "formation" and
+            description["description"]["fleet_name"] != fleet_name):
+                return confirm
+
+        node.get_logger().warn(
+            f"Accepting action: {description} ")
         confirm.accept()
         return confirm
 
-    # Configure this fleet to perform any kind of teleop action
-    fleet_handle.add_performable_action("teleop", _consider)
+    fleet_config = config_yaml['rmf_fleet']
+    task_capabilities_config = fleet_config['task_capabilities']
+    if 'action_categories' in task_capabilities_config:
+
+        for cat in task_capabilities_config['action_categories']:
+
+            node.get_logger().info(
+
+                f"Fleet [{fleet_name}] is configured"
+
+                f" to perform action of category [{cat}]")
+
+            fleet_handle.add_performable_action(cat, _consider)
 
     def _updater_inserter(cmd_handle, update_handle):
         """Insert a RobotUpdateHandle."""
